@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b0b16" />
+  <title>Planner + Firebase Push</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      color: #fff;
+      background:
+        radial-gradient(circle at top left, rgba(168, 85, 247, 0.28), transparent 30%),
+        radial-gradient(circle at top right, rgba(99, 102, 241, 0.22), transparent 35%),
+        linear-gradient(135deg, #09090f, #171228 45%, #24153d 100%);
+      min-height: 100vh;
+    }
+
+    .app {
+      display: grid;
+      grid-template-rows: auto auto 1fr;
+      min-height: 100vh;
+    }
+
+    .topbar {
+      display: flex;
+      gap: 10px;
+      padding: 12px;
+      overflow-x: auto;
+      background: rgba(18, 18, 30, 0.72);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .day {
+      min-width: 70px;
+      height: 46px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .day.active {
+      background: linear-gradient(135deg, #c084fc, #6366f1);
+      box-shadow: 0 6px 18px rgba(124, 58, 237, 0.45);
+      border: none;
+    }
+
+    .push-panel {
+      margin: 12px;
+      padding: 12px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .push-title {
+      font-weight: 700;
+      font-size: 15px;
+    }
+
+    .push-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .push-row button,
+    .push-row input {
+      height: 40px;
+      border-radius: 12px;
+      border: none;
+      padding: 0 12px;
+      font-size: 14px;
+    }
+
+    .push-row input {
+      flex: 1;
+      min-width: 220px;
+      background: rgba(0, 0, 0, 0.35);
+      color: white;
+    }
+
+    .push-row button {
+      color: white;
+      cursor: pointer;
+      background: linear-gradient(135deg, #a855f7, #6366f1);
+    }
+
+    .status {
+      font-size: 13px;
+      color: #d8ccff;
+      line-height: 1.45;
+      word-break: break-word;
+    }
+
+    .main {
+      display: grid;
+      grid-template-columns: 74px 1fr;
+      min-height: 0;
+    }
+
+    .sidebar {
+      background: rgba(10, 10, 18, 0.6);
+      border-right: 1px solid rgba(255, 255, 255, 0.06);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 10px 6px;
+      align-items: center;
+    }
+
+    .tool {
+      width: 58px;
+      height: 58px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      cursor: pointer;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .tool.active {
+      background: linear-gradient(135deg, #22d3ee, #6366f1);
+      box-shadow: 0 6px 18px rgba(56, 189, 248, 0.4);
+      border: none;
+    }
+
+    .content {
+      padding: 14px;
+      overflow-y: auto;
+    }
+
+    .row {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      margin-bottom: 10px;
+    }
+
+    .row-top {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .row input,
+    .row select {
+      flex: 1;
+      height: 36px;
+      border-radius: 10px;
+      border: none;
+      padding: 6px 10px;
+      font-size: 14px;
+      background: rgba(0, 0, 0, 0.35);
+      color: #fff;
+    }
+
+    .row textarea {
+      flex: 1;
+      resize: none;
+      height: 50px;
+      border-radius: 10px;
+      border: none;
+      padding: 6px 10px;
+      font-size: 13px;
+      background: rgba(0, 0, 0, 0.35);
+      color: #fff;
+    }
+
+    .btn {
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: none;
+      font-size: 14px;
+      cursor: pointer;
+      color: #fff;
+      background: linear-gradient(135deg, #a855f7, #6366f1);
+    }
+
+    .btn.red {
+      background: linear-gradient(135deg, #ef4444, #b91c1c);
+    }
+
+    .add {
+      position: fixed;
+      right: 16px;
+      bottom: 20px;
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      border: none;
+      font-size: 30px;
+      color: #fff;
+      cursor: pointer;
+      background: linear-gradient(135deg, #c084fc, #6366f1);
+      box-shadow: 0 10px 25px rgba(124, 58, 237, 0.5);
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app">
+    <div class="topbar" id="days"></div>
+
+    <div class="push-panel">
+      <div class="push-title">Firebase Push</div>
+      <div class="push-row">
+        <input id="vapidKey" placeholder="Вставь сюда Web Push certificate key (VAPID public key)">
+        <button id="enablePushBtn">Включить push</button>
+        <button id="copyTokenBtn">Копировать токен</button>
+      </div>
+      <div class="status" id="pushStatus">Статус: Firebase push ещё не подключён.</div>
+    </div>
+
+    <div class="main">
+      <div class="sidebar" id="tools"></div>
+      <div class="content" id="content"></div>
+    </div>
+  </div>
+
+  <button class="add" onclick="addRow()">+</button>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+    import { getMessaging, getToken, onMessage, isSupported } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-messaging.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAaTPEhm9w9hajp6i3FdnhStLmebOgEROg",
+      authDomain: "moeee-74e61.firebaseapp.com",
+      projectId: "moeee-74e61",
+      storageBucket: "moeee-74e61.firebasestorage.app",
+      messagingSenderId: "227783315301",
+      appId: "1:227783315301:web:275e708387c6f6ed745b8c"
+    };
+
+    const days = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+    const tools = ["💪", "💧", "😴", "📋"];
+
+    let currentDay = 0;
+    let currentTool = 0;
+    let data = JSON.parse(localStorage.getItem("planner_v3")) || {};
+    let currentFcmToken = localStorage.getItem("fcm_token") || "";
+
+    const daysEl = document.getElementById("days");
+    const toolsEl = document.getElementById("tools");
+    const statusEl = document.getElementById("pushStatus");
+    const vapidKeyInput = document.getElementById("vapidKey");
+    const enablePushBtn = document.getElementById("enablePushBtn");
+    const copyTokenBtn = document.getElementById("copyTokenBtn");
+
+    days.forEach((d, i) => {
+      const el = document.createElement("div");
+      el.className = "day";
+      el.textContent = d;
+      el.onclick = () => { currentDay = i; render(); };
+      daysEl.appendChild(el);
+    });
+
+    tools.forEach((t, i) => {
+      const el = document.createElement("div");
+      el.className = "tool";
+      el.textContent = t;
+      el.onclick = () => { currentTool = i; render(); };
+      toolsEl.appendChild(el);
+    });
+
+    function getKey() { return currentDay + "_" + currentTool; }
+
+    function save() {
+      localStorage.setItem("planner_v3", JSON.stringify(data));
+    }
+
+    window.addRow = function addRow() {
+      const key = getKey();
+      if (!data[key]) data[key] = [];
+      data[key].push({ text: "", time: "", note: "" });
+      save();
+      render();
+    }
+
+    window.update = function update(index, field, value) {
+      const key = getKey();
+      data[key][index][field] = value;
+    }
+
+    window.removeRow = function removeRow(index) {
+      const key = getKey();
+      data[key].splice(index, 1);
+      save();
+      render();
+    }
+
+    window.save = save;
+
+    function render() {
+      document.querySelectorAll(".day").forEach((d, i) => d.classList.toggle("active", i === currentDay));
+      document.querySelectorAll(".tool").forEach((t, i) => t.classList.toggle("active", i === currentTool));
+
+      const key = getKey();
+      const list = data[key] || [];
+      const content = document.getElementById("content");
+      content.innerHTML = "";
+
+      list.forEach((item, index) => {
+        const div = document.createElement("div");
+        div.className = "row";
+        div.innerHTML = `
+      <div class="row-top">
+        <input value="${item.text || ""}" placeholder="Что делать" onchange="update(${index}, 'text', this.value)">
+        <input type="time" value="${item.time || ""}" onchange="update(${index}, 'time', this.value)">
+      </div>
+      <div class="row-bottom">
+        <textarea placeholder="Примечание" onchange="update(${index}, 'note', this.value)">${item.note || ""}</textarea>
+      </div>
+      <div style="display:flex; gap:6px; justify-content:flex-end;">
+        <button class="btn" onclick="save()">Сохранить</button>
+        <button class="btn red" onclick="removeRow(${index})">Удалить</button>
+      </div>
+    `;
+        content.appendChild(div);
+      });
+    }
+
+    function setStatus(text) {
+      statusEl.textContent = text;
+    }
+
+    async function initFirebasePush() {
+      try {
+        const supported = await isSupported();
+        if (!supported) {
+          setStatus("Статус: это устройство/браузер не поддерживает Firebase Messaging.");
+          return;
+        }
+
+        if (!firebaseConfig.apiKey || firebaseConfig.apiKey.startsWith("PASTE_")) {
+          setStatus("Статус: сначала вставь свои firebaseConfig данные в index.html.");
+          return;
+        }
+
+        const vapidKey = vapidKeyInput.value.trim();
+        if (!vapidKey) {
+          setStatus("Статус: вставь VAPID public key.");
+          return;
+        }
+
+        const app = initializeApp(firebaseConfig);
+
+        const registration = await navigator.serviceWorker.register("./firebase-messaging-sw.js");
+        const messaging = getMessaging(app);
+
+        const token = await getToken(messaging, {
+          vapidKey,
+          serviceWorkerRegistration: registration
+        });
+
+        if (!token) {
+          setStatus("Статус: токен не получен. Проверь разрешение на уведомления.");
+          return;
+        }
+
+        currentFcmToken = token;
+        localStorage.setItem("fcm_token", token);
+        setStatus("Статус: push подключён. Токен: " + token);
+
+        onMessage(messaging, (payload) => {
+          const title = payload?.notification?.title || "Новое уведомление";
+          const body = payload?.notification?.body || "Сообщение пришло, пока сайт открыт";
+          if (Notification.permission === "granted") {
+            new Notification(title, { body });
+          }
+        });
+      } catch (err) {
+        console.error(err);
+        setStatus("Ошибка: " + err.message);
+      }
+    }
+
+    enablePushBtn.addEventListener("click", initFirebasePush);
+
+    copyTokenBtn.addEventListener("click", async () => {
+      try {
+        if (!currentFcmToken) {
+          setStatus("Статус: сначала получи токен.");
+          return;
+        }
+        await navigator.clipboard.writeText(currentFcmToken);
+        setStatus("Статус: токен скопирован.");
+      } catch (err) {
+        setStatus("Ошибка копирования: " + err.message);
+      }
+    });
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js");
+    }
+
+    if (currentFcmToken) {
+      setStatus("Статус: сохранён токен. Можно отправлять push. Токен: " + currentFcmToken);
+    }
+
+    render();
+  </script>
+</body>
+
+</html>
